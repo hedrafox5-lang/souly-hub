@@ -1,0 +1,23 @@
+name: Souly Hub CI & Verification
+on:
+  push:
+    branches: [ main ]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, pdo_mysql
+      - name: Lint all PHP files
+        run: find app config database routes tests -name "*.php" -print0 | xargs -0 -n1 php -l
+      - name: Install dependencies & run migrations + PHPUnit on SQLite
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist
+          php artisan key:generate
+          touch database/database.sqlite
+          DB_CONNECTION=sqlite DB_DATABASE=$(pwd)/database/database.sqlite php artisan migrate --force --seed
+          ./vendor/bin/phpunit --testdox
